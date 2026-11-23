@@ -22,6 +22,8 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresPermission;
 
+import com.ved.framework.utils.bland.code.BarUtils;
+
 public class ScreenUtils {
     /**
      * 获取屏幕高度(px)
@@ -282,7 +284,7 @@ public class ScreenUtils {
         DisplayMetrics dm = new DisplayMetrics();
         activity.getWindowManager().getDefaultDisplay().getMetrics(dm);
         if (isDeleteStatusBar) {
-            int statusBarHeight = getStatusBarHeight();
+            int statusBarHeight = BarUtils.getStatusBarHeight();
             return Bitmap.createBitmap(
                     bmp,
                     0,
@@ -337,15 +339,5 @@ public class ScreenUtils {
             KLog.e(e.getMessage());
             return -123;
         }
-    }
-
-    ///////////////////////////////////////////////////////////////////////////
-    // 以下为合并时从 UtilsBridge 内联实现的辅助方法
-    ///////////////////////////////////////////////////////////////////////////
-
-    private static int getStatusBarHeight() {
-        Resources resources = Utils.getContext().getResources();
-        int resourceId = resources.getIdentifier("status_bar_height", "dimen", "android");
-        return resourceId > 0 ? resources.getDimensionPixelSize(resourceId) : 0;
     }
 }

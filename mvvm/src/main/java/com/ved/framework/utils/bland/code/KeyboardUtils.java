@@ -198,7 +198,7 @@ public final class KeyboardUtils {
         Log.d("KeyboardUtils",
             "getDecorViewInvisibleHeight: " + (decorView.getBottom() - outRect.bottom));
         int delta = Math.abs(decorView.getBottom() - outRect.bottom);
-        if (delta <= UtilsBridge.getNavBarHeight() + UtilsBridge.getStatusBarHeight()) {
+        if (delta <= UtilsBridge.getNavBarHeight() + BarUtils.getStatusBarHeight()) {
             sDecorViewDelta = delta;
             return 0;
         }
@@ -314,7 +314,7 @@ public final class KeyboardUtils {
         Log.d("KeyboardUtils",
             "getContentViewInvisibleHeight: " + (contentView.getBottom() - outRect.bottom));
         int delta = Math.abs(contentView.getBottom() - outRect.bottom);
-        if (delta <= UtilsBridge.getStatusBarHeight() + UtilsBridge.getNavBarHeight()) {
+        if (delta <= BarUtils.getStatusBarHeight() + UtilsBridge.getNavBarHeight()) {
             return 0;
         }
         return delta;

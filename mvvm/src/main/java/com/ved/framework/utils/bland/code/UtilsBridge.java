@@ -157,10 +157,6 @@ public class UtilsBridge {
     ///////////////////////////////////////////////////////////////////////////
     // BarUtils
     ///////////////////////////////////////////////////////////////////////////
-    static int getStatusBarHeight() {
-        return BarUtils.getStatusBarHeight();
-    }
-
     static int getNavBarHeight() {
         return BarUtils.getNavBarHeight();
     }
