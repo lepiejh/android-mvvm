@@ -14,6 +14,8 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.databinding.BindingAdapter;
 
+import com.ved.framework.utils.KLog;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
@@ -710,9 +712,8 @@ public class Drawables {
         if (selectedDrawable != null) {
             count++;
         }
-        if (count < 1) {
-            // impossible，因为该方法被调用说明至少声明了一条属性
-        } else {
+        // count < 1 不可能：该方法被调用说明至少声明了一条属性
+        if (count >= 1) {
             boolean needReSetPadding = false;
             if (isDefaultNull || count == 1) {
                 // 当设置了margin（非view的margin）时，InsetDrawable会导致view本身的padding失效
@@ -878,34 +879,40 @@ public class Drawables {
         try {
             @SuppressLint("SoonBlockedPrivateApi") Field mGradientState = drawable.getClass().getDeclaredField("mGradientState");
             mGradientState.setAccessible(true);
-            Class mGradientStateClass = mGradientState.get(drawable).getClass();
+            // Field.get() 声明返回 @Nullable：隐藏 API 在部分 ROM 上可能被改动而取不到值。
+            // 显式判空后缓存同一实例，既避免 getClass() 的空指针告警，
+            // 也收敛后续 5 次重复的反射取值（行为不变，仍是同一个 state 对象）。
+            Object gradientState = mGradientState.get(drawable);
+            if (gradientState == null) {
+                KLog.e("GradientDrawable.mGradientState is null");
+                return;
+            }
+            Class<?> mGradientStateClass = gradientState.getClass();
             Field mUseLevelForShape = mGradientStateClass.getDeclaredField("mUseLevelForShape");
             mUseLevelForShape.setAccessible(true);
-            mUseLevelForShape.setBoolean(mGradientState.get(drawable), false);
+            mUseLevelForShape.setBoolean(gradientState, false);
             if (thickness != null) {
                 Field mThickness = mGradientStateClass.getDeclaredField("mThickness");
                 mThickness.setAccessible(true);
-                mThickness.setInt(mGradientState.get(drawable), dip2px(thickness));
+                mThickness.setInt(gradientState, dip2px(thickness));
             }
             if (thicknessRatio != null) {
                 Field mThicknessRatio = mGradientStateClass.getDeclaredField("mThicknessRatio");
                 mThicknessRatio.setAccessible(true);
-                mThicknessRatio.setFloat(mGradientState.get(drawable), dip2px(thicknessRatio));
+                mThicknessRatio.setFloat(gradientState, dip2px(thicknessRatio));
             }
             if (innerRadius != null) {
                 Field mInnerRadius = mGradientStateClass.getDeclaredField("mInnerRadius");
                 mInnerRadius.setAccessible(true);
-                mInnerRadius.setInt(mGradientState.get(drawable), dip2px(innerRadius));
+                mInnerRadius.setInt(gradientState, dip2px(innerRadius));
             }
             if (innerRadiusRatio != null) {
                 Field mInnerRadiusRatio = mGradientStateClass.getDeclaredField("mInnerRadiusRatio");
                 mInnerRadiusRatio.setAccessible(true);
-                mInnerRadiusRatio.setFloat(mGradientState.get(drawable), dip2px(innerRadiusRatio));
+                mInnerRadiusRatio.setFloat(gradientState, dip2px(innerRadiusRatio));
             }
-        } catch (NoSuchFieldException t) {
-            t.printStackTrace();
-        } catch (IllegalAccessException t) {
-            t.printStackTrace();
+        } catch (NoSuchFieldException | IllegalAccessException t) {
+            KLog.e(t.getMessage());
         }
     }
 

@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import com.jakewharton.rxbinding4.view.RxView;
 import com.ved.framework.binding.command.BindingCommand;
+import com.ved.framework.utils.KLog;
 import com.ved.framework.utils.ViewBindingUtils;
 import com.ved.framework.listener.OnViewGlobalLayoutListener;
 import com.ved.framework.utils.CalendarUtil;
@@ -95,6 +96,7 @@ public class ViewAdapter {
     /**
      * view的焦点发生变化的事件绑定
      */
+    @SuppressLint("CheckResult")
     @BindingAdapter({"onFocusChangeCommand"})
     public static void onFocusChangeCommand(View view, final BindingCommand<Boolean> onFocusChangeCommand) {
         RxView.focusChanges(view).subscribe(hasFocus -> {
@@ -110,7 +112,7 @@ public class ViewAdapter {
         try {
             RxView.visibility(view).accept(visibility);
         } catch (Throwable e) {
-            e.printStackTrace();
+            KLog.e(e.getMessage());
         }
     }
 
@@ -122,6 +124,7 @@ public class ViewAdapter {
         view.getViewTreeObserver().addOnGlobalLayoutListener(new OnViewGlobalLayoutListener(view, SizeUtils.dp2px(maxHeight)));
     }
 
+    @SuppressLint("CheckResult")
     @BindingAdapter({"onTouchCommand"})
     public static void onTouchCommand(View view, final BindingCommand<MotionEvent> onTouchCommand) {
         RxView.touches(view).subscribe(motionEvent -> {
