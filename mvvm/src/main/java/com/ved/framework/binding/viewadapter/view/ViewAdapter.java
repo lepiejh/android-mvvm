@@ -23,6 +23,19 @@ import java.util.concurrent.TimeUnit;
 
 import androidx.databinding.BindingAdapter;
 
+/**
+ * View 事件绑定适配器集合。
+ * <p>RxView 的 {@code subscribe()} 标注了 RxJava 的 {@code @CheckReturnValue}，
+ * 而本类订阅生命周期跟随 View（DataBinding 每次绑定重新设置监听器，旧订阅自然失效），
+ * 不持有返回的 {@code Disposable} 是刻意设计：
+ * <ul>
+ *     <li>{@code @SuppressLint("CheckResult")}（方法级）压制 Android Lint 的 CheckResult；</li>
+ *     <li>{@code @SuppressWarnings}（类级）压制 IDE 的 ResultOfMethodCallIgnored inspection
+ *         与 ErrorProne 的 CheckReturnValue 检查——这两套检查不认 Android Lint 的注解。</li>
+ * </ul>
+ * 两种压制缺一不可，否则编辑器里仍会残留「Result of subscribe() is ignored」黄线。
+ */
+@SuppressWarnings({"ResultOfMethodCallIgnored", "CheckReturnValue"})
 public class ViewAdapter {
 
     /**
@@ -69,9 +82,6 @@ public class ViewAdapter {
 
     /**
      * 回调控件本身
-     *
-     * @param currentView
-     * @param bindingCommand
      */
     @BindingAdapter(value = {"currentView"}, requireAll = false)
     public static void replyCurrentView(View currentView, BindingCommand<View> bindingCommand) {
