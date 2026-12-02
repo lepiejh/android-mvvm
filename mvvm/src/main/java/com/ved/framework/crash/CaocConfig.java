@@ -54,6 +54,13 @@ public class CaocConfig implements Serializable {
     private boolean showRestartButton = true;
     private boolean trackActivities = false;
     private int minTimeBetweenCrashesMs = 3000;
+    /**
+     * 是否启用主线程 ANR watchdog：启用后主线程阻塞超过 {@link #anrTimeoutMs} 时，
+     * 自动跳转 DefaultErrorActivity 并展示 ANR 详情（默认关闭，避免所有使用方行为突变）。
+     */
+    private boolean anrWatchEnabled = false;
+    /** ANR watchdog 判定主线程阻塞超时的阈值，建议不低于 5000ms */
+    private int anrTimeoutMs = 5000;
     private Integer errorDrawable = null;
     private Class<? extends Activity> errorActivityClass = null;
     private Class<? extends Activity> restartActivityClass = null;
@@ -108,6 +115,22 @@ public class CaocConfig implements Serializable {
         this.minTimeBetweenCrashesMs = minTimeBetweenCrashesMs;
     }
 
+    public boolean isAnrWatchEnabled() {
+        return anrWatchEnabled;
+    }
+
+    public void setAnrWatchEnabled(boolean anrWatchEnabled) {
+        this.anrWatchEnabled = anrWatchEnabled;
+    }
+
+    public int getAnrTimeoutMs() {
+        return anrTimeoutMs;
+    }
+
+    public void setAnrTimeoutMs(int anrTimeoutMs) {
+        this.anrTimeoutMs = anrTimeoutMs;
+    }
+
     @Nullable
     @DrawableRes
     public Integer getErrorDrawable() {
@@ -160,6 +183,8 @@ public class CaocConfig implements Serializable {
             config.showRestartButton = currentConfig.showRestartButton;
             config.trackActivities = currentConfig.trackActivities;
             config.minTimeBetweenCrashesMs = currentConfig.minTimeBetweenCrashesMs;
+            config.anrWatchEnabled = currentConfig.anrWatchEnabled;
+            config.anrTimeoutMs = currentConfig.anrTimeoutMs;
             config.errorDrawable = currentConfig.errorDrawable;
             config.errorActivityClass = currentConfig.errorActivityClass;
             config.restartActivityClass = currentConfig.restartActivityClass;
@@ -241,6 +266,27 @@ public class CaocConfig implements Serializable {
         @NonNull
         public Builder minTimeBetweenCrashesMs(int minTimeBetweenCrashesMs) {
             config.minTimeBetweenCrashesMs = minTimeBetweenCrashesMs;
+            return this;
+        }
+
+        /**
+         * 是否启用主线程 ANR watchdog（默认 false）。
+         * 启用后，主线程阻塞超过 anrTimeoutMs 时自动走崩溃处理链，
+         * 弹出 DefaultErrorActivity 并展示 ANR 详情（阻塞时长 + 主线程调用栈）。
+         */
+        @NonNull
+        public Builder anrWatchEnabled(boolean anrWatchEnabled) {
+            config.anrWatchEnabled = anrWatchEnabled;
+            return this;
+        }
+
+        /**
+         * ANR watchdog 判定主线程阻塞超时的阈值（毫秒），默认 5000。
+         * 与系统输入事件 ANR 阈值一致；调小会增加主线程繁忙时的误报概率。
+         */
+        @NonNull
+        public Builder anrTimeoutMs(int anrTimeoutMs) {
+            config.anrTimeoutMs = anrTimeoutMs;
             return this;
         }
 

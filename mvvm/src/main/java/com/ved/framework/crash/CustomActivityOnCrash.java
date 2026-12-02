@@ -78,6 +78,8 @@ public final class CustomActivityOnCrash {
     private static Deque<String> activityLog = new ArrayDeque<>(MAX_ACTIVITIES_IN_LOG);
     private static WeakReference<Activity> lastActivityCreated = new WeakReference<>(null);
     private static boolean isInBackground = true;
+    /** ANR watchdog 是否已启动（apply() 可能被多次调用，保证只启动一次） */
+    private static boolean anrWatchDogStarted = false;
 
 
     /**
@@ -384,12 +386,22 @@ public final class CustomActivityOnCrash {
     /**
      * INTERNAL method that sets the configuration of the library.
      * You must not use this, use CaocConfig.Builder.apply()
+     * <p>ANR watchdog 在此启动而非 {@link #install}：install 在 ContentProvider 阶段执行，
+     * 此时使用方在 Application.onCreate 中的 Builder 配置尚未生效。
      *
      * @param config the configuration to use
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY)
     public static void setConfig(@NonNull CaocConfig config) {
         CustomActivityOnCrash.config = config;
+        if (config.isAnrWatchEnabled() && !anrWatchDogStarted) {
+            if (application == null) {
+                KLog.e(TAG, "ANR watchdog requires install() to be called first, skipping!");
+                return;
+            }
+            anrWatchDogStarted = true;
+            AnrWatchDog.install(config.getAnrTimeoutMs());
+        }
     }
 
     /**
