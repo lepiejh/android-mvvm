@@ -18,13 +18,11 @@ package com.ved.framework.bus.event;
 
 import com.ved.framework.utils.KLog;
 
-import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
@@ -34,43 +32,46 @@ import androidx.lifecycle.Observer;
  * navigation and Snackbar messages.
  * <p>
  * This avoids a common problem with events: on configuration change (like rotation) an update
- * can be emitted if the observer is active. This LiveData only calls the observable if there's an
- * explicit call to setValue() or call().
+ * can be emitted if the observer is active. This LiveData only calls the observable if there's
+ * an explicit call to setValue() or call().
  * <p>
  * Note that only one observer is going to be notified of changes.
+ * <p>
+ * <b>设计约束（勿改，曾因误"加固"导致平板上按钮事件被静默吞掉）：</b>
+ * <ul>
+ *     <li>不要在 setValue 里做「observer/owner 是否存活」检查再决定丢弃事件——
+ *         LiveData 内部的 LifecycleBoundObserver 会动态管理活跃性并在 DESTROYED 时自动反注册，
+ *         外部缓存的 owner 快照会过期（如页面 B observe 覆盖 A、B 销毁后返回 A，
+ *         快照指向已销毁的 B，而活跃的 A 的事件被误丢）；</li>
+ *     <li>不要用 WeakReference 包装 observer——super.observe() 后 LiveData 本就强持有它，
+ *         弱引用毫无必要，反而引入依赖 GC 的判断；</li>
+ *     <li>不要在重复 observe 时 removeObserver 旧订阅——多 observer 场景由
+ *         mPending 的 CAS 保证只有一个收到，移除会改变通知对象并可能泄漏内部订阅。</li>
+ * </ul>
  */
 public class SingleLiveEvent<T> extends MutableLiveData<T> {
 
+    private static final String TAG = "SingleLiveEvent";
+
     private final AtomicBoolean mPending = new AtomicBoolean(false);
-    private WeakReference<Observer<? super T>> mObserverRef;
-    private WeakReference<LifecycleOwner> mOwnerRef;
 
     @MainThread
     public void observe(@NonNull LifecycleOwner owner, @NonNull final Observer<? super T> observer) {
 
         if (hasActiveObservers()) {
-            KLog.w("Multiple observers registered but only one will be notified of changes.");
-            clearObserver();
+            KLog.w(TAG, "Multiple observers registered but only one will be notified of changes.");
         }
 
-        // 保存引用
-        mObserverRef = new WeakReference<>(observer);
-        mOwnerRef = new WeakReference<>(owner);
-
-        super.observe(owner, t -> {
-            if (mPending.compareAndSet(true, false)) {
-                Observer<? super T> realObserver = mObserverRef != null ? mObserverRef.get() : null;
-                if (realObserver != null) {
+        // Observe the internal MutableLiveData
+        super.observe(owner, new Observer<T>() {
+            @Override
+            public void onChanged(@Nullable T t) {
+                if (mPending.compareAndSet(true, false)) {
                     try {
-                        realObserver.onChanged(t);
+                        observer.onChanged(t);
                     } catch (Exception e) {
-                        KLog.e(e.getMessage());
+                        KLog.e(TAG, e.getMessage());
                     }
-                } else {
-                    // Observer 已被回收，清理资源并重置状态
-                    KLog.w("Observer has been garbage collected, clearing pending state");
-                    clearObserver();
-                    // 注意：事件已经丢失
                 }
             }
         });
@@ -78,12 +79,6 @@ public class SingleLiveEvent<T> extends MutableLiveData<T> {
 
     @MainThread
     public void setValue(@Nullable T t) {
-        // 检查 Observer 是否存活
-        if (!isObserverAlive()) {
-            KLog.w("Observer is not alive, event will be dropped: " + t);
-            // 可以选择记录事件到日志，但不发送
-            return;
-        }
         mPending.set(true);
         super.setValue(t);
     }
@@ -94,44 +89,5 @@ public class SingleLiveEvent<T> extends MutableLiveData<T> {
     @MainThread
     public void call() {
         setValue(null);
-    }
-
-    /**
-     * 检查 Observer 是否还存活
-     */
-    private boolean isObserverAlive() {
-        if (mObserverRef == null) {
-            return false;
-        }
-        Observer<? super T> observer = mObserverRef.get();
-        if (observer == null) {
-            return false;
-        }
-        // 检查 LifecycleOwner 是否还存活
-        if (mOwnerRef != null) {
-            LifecycleOwner owner = mOwnerRef.get();
-            if (owner == null) {
-                return false;
-            }
-            // 检查生命周期状态
-            return owner.getLifecycle().getCurrentState() != Lifecycle.State.DESTROYED;
-        }
-        return true;
-    }
-
-    public void clearObserver() {
-        if (mObserverRef != null) {
-            Observer<? super T> oldObserver = mObserverRef.get();
-            if (oldObserver != null) {
-                super.removeObserver(oldObserver);
-            }
-            mObserverRef.clear();
-            mObserverRef = null;
-        }
-        if (mOwnerRef != null) {
-            mOwnerRef.clear();
-            mOwnerRef = null;
-        }
-        mPending.set(false);
     }
 }
