@@ -1,9 +1,20 @@
 package com.ved.framework.crash;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
 import com.ved.framework.utils.KLog;
+import com.ved.framework.utils.Utils;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.text.SimpleDateFormat;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.Locale;
 
 /**
  * 主线程 watchdog（看门狗）：Android 应用层拿不到系统 ANR 回调（/data/anr/ 需系统权限），
@@ -28,6 +39,9 @@ final class AnrWatchDog extends Thread {
     /** ANR 触发后的冷却期：uncaughtException 链通常已杀进程，线程随之消亡；
      *  若走了 DelegatePreviousHandler 等未杀进程的分支，避免连续 ANR 反复弹页 */
     private static final long COOLDOWN_MS = 10_000;
+
+    /** ANR 落盘记录保留份数 */
+    private static final int ANR_TRACE_KEEP = 5;
 
     private final long timeoutMs;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -80,6 +94,9 @@ final class AnrWatchDog extends Thread {
             KLog.e(TAG, "ANR detected: main thread blocked for more than " + timeoutMs + "ms");
             Thread mainThread = Looper.getMainLooper().getThread();
             AnrException anr = new AnrException(timeoutMs, mainThread.getName(), mainThread.getStackTrace());
+            // 先无条件落盘再走处理链：错误页可能因主线程死锁、崩溃循环判定或系统拦截而弹不出来，
+            // 文件是唯一可靠的现场证据（阻塞时长 + 主线程完整栈），下次启动/调试时可直接查看
+            dumpAnrToFile(anr);
             Thread.UncaughtExceptionHandler handler = Thread.getDefaultUncaughtExceptionHandler();
             if (handler != null) {
                 handler.uncaughtException(mainThread, anr);
@@ -87,6 +104,48 @@ final class AnrWatchDog extends Thread {
         } catch (Throwable t) {
             // watchdog 自身绝不能崩：异常吞掉并记录，冷却后继续探测
             KLog.e(TAG, "ANR watchdog failed to handle anr: " + t);
+        }
+    }
+
+    /**
+     * ANR 现场落盘到 files/anr/anr_时间戳.txt（应用内部存储，无需任何权限）。
+     * 故意不走 KLog.init/initFileLog 开关——使用者经常在 release 包关闭日志，
+     * 而 ANR 现场恰恰在 release 上才最需要留存。
+     */
+    private static void dumpAnrToFile(AnrException anr) {
+        try {
+            Context ctx = Utils.getContext();
+            if (ctx == null) {
+                return;
+            }
+            File dir = new File(ctx.getFilesDir(), "anr");
+            if (!dir.exists() && !dir.mkdirs()) {
+                return;
+            }
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            File file = new File(dir, "anr_" + stamp + ".txt");
+            StringWriter sw = new StringWriter();
+            anr.printStackTrace(new PrintWriter(sw));
+            try (FileWriter fw = new FileWriter(file)) {
+                fw.write(sw.toString());
+            }
+            KLog.e(TAG, "ANR trace saved: " + file.getAbsolutePath());
+            pruneOldTraces(dir);
+        } catch (Throwable t) {
+            KLog.e(TAG, "Failed to save anr trace: " + t);
+        }
+    }
+
+    /** 只保留最近 {@link #ANR_TRACE_KEEP} 份 ANR 记录，防止无限堆积 */
+    private static void pruneOldTraces(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null || files.length <= ANR_TRACE_KEEP) {
+            return;
+        }
+        Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (int i = ANR_TRACE_KEEP; i < files.length; i++) {
+            //noinspection ResultOfMethodCallIgnored
+            files[i].delete();
         }
     }
 }
