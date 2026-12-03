@@ -50,11 +50,13 @@
             android:name="com.ved.framework.crash.DefaultErrorActivity"
             android:process=":error_activity" />
 
-      <!--  <provider
+        <!-- 崩溃处理器初始化入口：必须在 manifest 中注册，
+             否则 install() 不会执行，崩溃捕获与 ANR watchdog 全部失效 -->
+        <provider
             android:name="com.ved.framework.crash.CaocInitProvider"
             android:authorities="${applicationId}.customactivityoncrashinitprovider"
             android:exported="false"
-            android:initOrder="101" />-->
+            android:initOrder="101" />
 
         <activity
             android:name="com.ved.framework.utils.bland.code.UtilsTransActivity4MainProcess"
