@@ -777,6 +777,18 @@ public class KLog {
         printLog(E, tag, msg);
     }
 
+    /**
+     * 带异常对象的错误日志：等价于 {@code Log.e(tag, msg, tr)}，
+     * 除 tag + msg 外还会打印 Throwable 的完整调用栈；开启文件日志时堆栈同样写入文件。
+     *
+     * @param tag 标签，为 null 时自动取调用处类名
+     * @param msg 错误信息
+     * @param tr  异常对象，为 null 时等同于 {@link #e(String, Object)}
+     */
+    public static void e(String tag, Object msg, Throwable tr) {
+        printLog(E, tag, msg, tr);
+    }
+
     public static void a() {
         printLog(A, null, DEFAULT_MESSAGE);
     }
@@ -800,6 +812,10 @@ public class KLog {
 
 
     private static void printLog(int type, String tagStr, Object objectMsg) {
+        printLog(type, tagStr, objectMsg, null);
+    }
+
+    private static void printLog(int type, String tagStr, Object objectMsg, Throwable tr) {
         if (!IS_SHOW_LOG && !IS_SAVE_TO_FILE) {
             // 如果既不显示也不保存，直接返回
             return;
@@ -807,13 +823,13 @@ public class KLog {
 
         // 打日志本身绝不能把业务搞崩：栈帧解析、字符串处理都可能出意外，统一兜住
         try {
-            printLogInternal(type, tagStr, objectMsg);
+            printLogInternal(type, tagStr, objectMsg, tr);
         } catch (Throwable t) {
             Log.e("KLog", "打印日志异常: " + t.getMessage());
         }
     }
 
-    private static void printLogInternal(int type, String tagStr, Object objectMsg) {
+    private static void printLogInternal(int type, String tagStr, Object objectMsg, Throwable tr) {
         String msg;
 
         StackTraceElement targetElement = getTargetStackTraceElement();
@@ -867,7 +883,11 @@ public class KLog {
                 break;
             case E:
                 if (IS_SHOW_LOG) {
-                    Log.e(tag, logStr);
+                    if (tr != null) {
+                        Log.e(tag, logStr, tr);
+                    } else {
+                        Log.e(tag, logStr);
+                    }
                 }
                 break;
             case A:
@@ -934,9 +954,10 @@ public class KLog {
             }
         }
 
-        // 保存日志到文件（非JSON类型）
+        // 保存日志到文件（非JSON类型）：带异常时一并写入堆栈
         if (IS_SAVE_TO_FILE) {
-            writeLogToFile(levelName, tag, logStr);
+            String fileLog = tr == null ? logStr : logStr + LINE_SEPARATOR + Log.getStackTraceString(tr);
+            writeLogToFile(levelName, tag, fileLog);
         }
     }
 
