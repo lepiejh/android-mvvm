@@ -406,7 +406,9 @@ public final class ToastUtils {
     public static void showLong(String format, Object... args) {
         if (args.length == 0){
             if (StringUtils.isNotEmpty(format)){
-                showLong(format);
+                // 注意：这里不能调 showLong(format)——没有 showLong(String) 单参重载，
+                // 会再次匹配到本方法（varargs 为空）导致无限递归 StackOverflowError。
+                show(format, Toast.LENGTH_LONG);
             }
         }else {
             try {
